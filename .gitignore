@@ -1,0 +1,18 @@
+# ambiente local
+.venv/
+.tools/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# dados baixados e gerados (reprodutíveis com os scripts)
+data/
+spark-warehouse/
+metastore_db/
+derby.log
+
+# cópias locais do currículo (dados pessoais; nunca versionar)
+cv/
+
+# anotações pessoais de próximos passos (ficam só no PC)
+PENDENCIAS.md
