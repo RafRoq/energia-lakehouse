@@ -55,6 +55,9 @@ valores dentro do domínio esperado (subsistemas e fontes) e percentual máximo 
   `spark.sql.legacy.parquet.nanosAsLong` ele lê como inteiro, e a silver converte com aritmética
   pura para `TIMESTAMP_NTZ`. Assim a hora do pico não depende do fuso da sessão (bug real que um
   teste agora cobre).
+- **No Databricks serverless essa config é bloqueada**, mas o runtime lê `TIMESTAMP(NANOS)`
+  nativamente como `TIMESTAMP`. A silver trata os dois casos pelo epoch (`unix_micros`), sem
+  depender de fuso; o pico de 10/11/2026 no Sudeste sai às 19h nos dois ambientes.
 - **Dois leitores, um resultado.** No Databricks, leitura nativa do Spark. No Windows sem
   `winutils.exe` (binário do Hadoop sem fonte oficial), leitura com pyarrow. Os dois entregam o
   mesmo schema para a silver, e `bronze.ler_arquivos` cai no pyarrow sozinho se o Spark falhar.

@@ -2,7 +2,7 @@
 
 Pipeline lakehouse em **Spark + Delta Lake** sobre os **dados abertos do setor elétrico brasileiro**
 (ONS, Operador Nacional do Sistema Elétrico), com camadas bronze, silver e gold, checagens de
-qualidade e testes. Roda no **Databricks Free Edition** e também no PC.
+qualidade e testes. Roda no **Databricks Free Edition** (serverless) e também no PC, com os mesmos resultados.
 
 > **English summary.** A medallion lakehouse (bronze/silver/gold) on Brazil's open power-grid data
 > from ONS, built with PySpark and Delta Lake on Databricks Free Edition. It ingests ~5.7M hourly
@@ -22,7 +22,7 @@ Com os dados de 2025 e 2026 (até nov/2026):
 - A participação da **hidráulica** no país variou entre 48% e 70% ao longo de 2025 e 2026,
   acompanhando o período seco e o chuvoso.
 - Em 10/11/2026, o pico de carga do Sudeste/Centro-Oeste foi de **51.937 MW, às 19h**
-  (conferido contra o arquivo bruto do ONS).
+  (conferido contra o arquivo bruto do ONS, no PC e no Databricks).
 
 ## Arquitetura
 
