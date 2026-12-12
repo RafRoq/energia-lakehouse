@@ -1,0 +1,544 @@
+{
+  "datasets": [
+    {
+      "name": "kpis",
+      "displayName": "Indicadores do último mês",
+      "queryLines": [
+        "SELECT mes, renovavel_pct, round(geracao_total_gwh / 1000, 1) AS geracao_twh, round(carga_gwh / 1000, 1) AS carga_twh\n",
+        "FROM workspace.energia.gold_matriz_mensal_subsistema\n",
+        "WHERE id_subsistema = 'SIN' AND mes = (SELECT max(mes) FROM workspace.energia.gold_matriz_mensal_subsistema WHERE id_subsistema = 'SIN' AND mes_completo)\n"
+      ]
+    },
+    {
+      "name": "participacao",
+      "displayName": "Participação por fonte no SIN",
+      "queryLines": [
+        "SELECT mes, fonte, pct FROM (\n",
+        "  SELECT mes, stack(4, 'Hidráulica', hidraulica_pct, 'Térmica', termica_pct, 'Eólica', eolica_pct, 'Solar', solar_pct) AS (fonte, pct)\n",
+        "  FROM workspace.energia.gold_matriz_mensal_subsistema\n",
+        "  WHERE id_subsistema = 'SIN' AND mes_completo\n",
+        ")\n"
+      ]
+    },
+    {
+      "name": "regioes",
+      "displayName": "Geração por subsistema e fonte no último mês",
+      "queryLines": [
+        "SELECT nome_subsistema, fonte, round(gwh, 1) AS gwh FROM (\n",
+        "  SELECT nome_subsistema, stack(4, 'Hidráulica', hidraulica_gwh, 'Térmica', termica_gwh, 'Eólica', eolica_gwh, 'Solar', solar_gwh) AS (fonte, gwh)\n",
+        "  FROM workspace.energia.gold_matriz_mensal_subsistema\n",
+        "  WHERE id_subsistema <> 'SIN' AND mes = (SELECT max(mes) FROM workspace.energia.gold_matriz_mensal_subsistema WHERE id_subsistema = 'SIN' AND mes_completo)\n",
+        ")\n"
+      ]
+    },
+    {
+      "name": "top_usinas",
+      "displayName": "Usinas que mais geraram no último mês",
+      "queryLines": [
+        "SELECT usina, CASE fonte WHEN 'hidraulica' THEN 'Hidráulica' WHEN 'termica' THEN 'Térmica' WHEN 'eolica' THEN 'Eólica' WHEN 'solar' THEN 'Solar' WHEN 'nuclear' THEN 'Nuclear' ELSE 'Outra' END AS fonte, uf, energia_gwh, posicao\n",
+        "FROM workspace.energia.gold_top_usinas_mensal\n",
+        "WHERE mes = (SELECT max(mes) FROM workspace.energia.gold_matriz_mensal_subsistema WHERE id_subsistema = 'SIN' AND mes_completo)\n"
+      ]
+    },
+    {
+      "name": "pico",
+      "displayName": "Pico diário de carga no SIN",
+      "queryLines": [
+        "SELECT data, carga_pico_mw, hora_pico\n",
+        "FROM workspace.energia.gold_pico_carga_diario\n",
+        "WHERE id_subsistema = 'SIN'\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "matriz",
+      "displayName": "Matriz elétrica",
+      "layout": [
+        {
+          "widget": {
+            "name": "titulo",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Matriz elétrica do Brasil\n",
+                "Dados abertos do ONS processados pelo pipeline [energia-lakehouse](https://github.com/RafRoq/energia-lakehouse): bronze → silver → gold, com checagens de qualidade.\n"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_renovavel",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "renovavel_pct",
+                      "expression": "`renovavel_pct`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "renovavel_pct",
+                  "displayName": "Renováveis (%)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Renováveis (%)",
+                "showDescription": true,
+                "description": "Participação de hidráulica, eólica e solar na geração do SIN no último mês completo"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_geracao",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "geracao_twh",
+                      "expression": "`geracao_twh`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "geracao_twh",
+                  "displayName": "Geração (TWh)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Geração (TWh)",
+                "showDescription": true,
+                "description": "Energia gerada no SIN no último mês completo"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi_carga",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "kpis",
+                  "fields": [
+                    {
+                      "name": "carga_twh",
+                      "expression": "`carga_twh`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "carga_twh",
+                  "displayName": "Carga (TWh)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Carga (TWh)",
+                "showDescription": true,
+                "description": "Energia consumida no SIN no último mês completo"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "linha_participacao",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "participacao",
+                  "fields": [
+                    {
+                      "name": "mes",
+                      "expression": "`mes`"
+                    },
+                    {
+                      "name": "pct",
+                      "expression": "`pct`"
+                    },
+                    {
+                      "name": "fonte",
+                      "expression": "`fonte`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "mes",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Mês"
+                },
+                "y": {
+                  "fieldName": "pct",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "% da geração"
+                },
+                "color": {
+                  "fieldName": "fonte",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Hidráulica",
+                        "color": "#338ced"
+                      },
+                      {
+                        "value": "Térmica",
+                        "color": "#e76624"
+                      },
+                      {
+                        "value": "Eólica",
+                        "color": "#00a888"
+                      },
+                      {
+                        "value": "Solar",
+                        "color": "#d28e05"
+                      },
+                      {
+                        "value": "Nuclear",
+                        "color": "#e24d8b"
+                      }
+                    ]
+                  },
+                  "displayName": "Fonte"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Participação de cada fonte na geração do SIN",
+                "showDescription": true,
+                "description": "Meses completos. A hidráulica cai no período seco e eólica e solar ocupam o espaço."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "barras_regioes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "regioes",
+                  "fields": [
+                    {
+                      "name": "gwh",
+                      "expression": "`gwh`"
+                    },
+                    {
+                      "name": "nome_subsistema",
+                      "expression": "`nome_subsistema`"
+                    },
+                    {
+                      "name": "fonte",
+                      "expression": "`fonte`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "gwh",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "GWh"
+                },
+                "y": {
+                  "fieldName": "nome_subsistema",
+                  "scale": {
+                    "type": "categorical"
+                  },
+                  "displayName": "Subsistema"
+                },
+                "color": {
+                  "fieldName": "fonte",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Hidráulica",
+                        "color": "#338ced"
+                      },
+                      {
+                        "value": "Térmica",
+                        "color": "#e76624"
+                      },
+                      {
+                        "value": "Eólica",
+                        "color": "#00a888"
+                      },
+                      {
+                        "value": "Solar",
+                        "color": "#d28e05"
+                      },
+                      {
+                        "value": "Nuclear",
+                        "color": "#e24d8b"
+                      }
+                    ]
+                  },
+                  "displayName": "Fonte"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Geração por subsistema e fonte (último mês)"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "barras_usinas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "top_usinas",
+                  "fields": [
+                    {
+                      "name": "energia_gwh",
+                      "expression": "`energia_gwh`"
+                    },
+                    {
+                      "name": "usina",
+                      "expression": "`usina`"
+                    },
+                    {
+                      "name": "fonte",
+                      "expression": "`fonte`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "energia_gwh",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "GWh"
+                },
+                "y": {
+                  "fieldName": "usina",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  },
+                  "displayName": "Usina"
+                },
+                "color": {
+                  "fieldName": "fonte",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Hidráulica",
+                        "color": "#338ced"
+                      },
+                      {
+                        "value": "Térmica",
+                        "color": "#e76624"
+                      },
+                      {
+                        "value": "Eólica",
+                        "color": "#00a888"
+                      },
+                      {
+                        "value": "Solar",
+                        "color": "#d28e05"
+                      },
+                      {
+                        "value": "Nuclear",
+                        "color": "#e24d8b"
+                      }
+                    ]
+                  },
+                  "displayName": "Fonte"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "10 usinas que mais geraram (último mês)",
+                "showDescription": true,
+                "description": "Só usinas individuais; conjuntos e geração distribuída ficam de fora."
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 11,
+            "width": 3,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "linha_pico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "pico",
+                  "fields": [
+                    {
+                      "name": "data",
+                      "expression": "`data`"
+                    },
+                    {
+                      "name": "carga_pico_mw",
+                      "expression": "`carga_pico_mw`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "line",
+              "encodings": {
+                "x": {
+                  "fieldName": "data",
+                  "scale": {
+                    "type": "temporal"
+                  },
+                  "displayName": "Dia"
+                },
+                "y": {
+                  "fieldName": "carga_pico_mw",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "displayName": "MW"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Pico diário de carga no SIN (MW)",
+                "showDescription": true,
+                "description": "Maior carga horária de cada dia no Sistema Interligado Nacional."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 18,
+            "width": 6,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "rodape",
+            "multilineTextboxSpec": {
+              "lines": [
+                "Fonte: ONS, dados abertos (balanço de energia nos subsistemas, geração por usina e carga diária). SIN = Sistema Interligado Nacional."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 23,
+            "width": 6,
+            "height": 1
+          }
+        }
+      ]
+    }
+  ]
+}

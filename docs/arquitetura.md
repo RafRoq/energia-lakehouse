@@ -8,8 +8,8 @@ flowchart LR
     S -->|qualidade.validar_silver| Q{"checagens<br/>críticas OK?"}
     Q -- não --> X["pipeline para<br/>(gold não é gerada)"]
     Q -- sim --> G[("gold_*<br/>Delta + descrições")]
-    G --> D["Painel (AI/BI Dashboard)"]
-    G --> A["Assistente em linguagem natural<br/>(Genie / LLM)"]
+    G --> D["Painel AI/BI<br/>(dashboards/*.lvdash.json)"]
+    G --> A["Genie: perguntas em português<br/>(docs/genie_instrucoes.md)"]
 ```
 
 ## Fontes (ONS)
