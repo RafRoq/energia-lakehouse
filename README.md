@@ -2,7 +2,7 @@
 
 Pipeline lakehouse em **Spark + Delta Lake** sobre os **dados abertos do setor elétrico brasileiro**
 (ONS, Operador Nacional do Sistema Elétrico), com camadas bronze, silver e gold, checagens de
-qualidade e testes. Roda no **Databricks Free Edition** (serverless) e também no PC, com os mesmos resultados.
+qualidade e testes. Executa no **Databricks** (serverless) e em Spark local, com resultados idênticos.
 
 > **English summary.** A medallion lakehouse (bronze/silver/gold) on Brazil's open power-grid data
 > from ONS, built with PySpark and Delta Lake on Databricks Free Edition. It ingests ~5.7M hourly
@@ -13,7 +13,7 @@ qualidade e testes. Roda no **Databricks Free Edition** (serverless) e também n
 
 ![Matriz elétrica do SIN, mês a mês](docs/img/matriz_sin.png)
 
-## O que o pipeline responde
+## Principais resultados
 
 Com os dados de 2025 e 2026 (até nov/2026):
 
@@ -22,7 +22,7 @@ Com os dados de 2025 e 2026 (até nov/2026):
 - A participação da **hidráulica** no país variou entre 48% e 70% ao longo de 2025 e 2026,
   acompanhando o período seco e o chuvoso.
 - Em 10/11/2026, o pico de carga do Sudeste/Centro-Oeste foi de **51.937 MW, às 19h**
-  (conferido contra o arquivo bruto do ONS, no PC e no Databricks).
+  (validado contra o arquivo bruto do ONS, nos dois ambientes).
 
 ## Painel (Databricks AI/BI)
 
@@ -77,52 +77,55 @@ Detalhes, diagrama e decisões em [docs/arquitetura.md](docs/arquitetura.md).
 ## Estrutura
 
 ```
-src/energia_lakehouse/   código do pipeline (o mesmo no PC e no Databricks)
+src/energia_lakehouse/   código do pipeline (compartilhado entre Databricks e execução local)
   fontes.py              catálogo dos arquivos do ONS e download
   bronze.py              leitura e padronização entre arquivos
   silver.py              limpeza e padronização
   qualidade.py           checagens de qualidade
   gold.py                tabelas de análise
   pipeline.py            montagem das camadas
-  local.py               Spark local (PC)
+  local.py               sessão Spark local
 notebooks/               notebooks do Databricks (01_bronze, 02_silver, 03_gold)
 dashboards/              painel AI/BI versionado (.lvdash.json)
-scripts/                 baixar dados, rodar local, gerar gráfico e painel
+scripts/                 download dos dados, execução local, gráfico e painel
 tests/                   testes com pytest + Spark local
 ```
 
-## Rodar no Databricks (Free Edition)
+## Execução
 
-1. Crie uma conta gratuita no [Databricks Free Edition](https://www.databricks.com/learn/free-edition).
-2. Em **Workspace → Create → Git folder**, conecte este repositório.
-3. Abra `notebooks/01_bronze` e clique em **Run all**. Ele cria o schema `workspace.energia`,
-   o volume `raw`, baixa os arquivos do ONS e grava as tabelas bronze.
-   - Se o download falhar (sem acesso à internet), baixe os arquivos no PC com
-     `scripts/baixar_dados.py`, envie-os ao volume `raw` (uma pasta por fonte) e rode com o
-     parâmetro `baixar = nao`.
-4. Rode `notebooks/02_silver` e depois `notebooks/03_gold`.
-5. Painel: em **Workspace → Import**, envie `dashboards/matriz_eletrica.lvdash.json`.
-6. Genie: em **Genie → New**, escolha as 4 tabelas `gold_*` e cole as instruções de
-   `docs/genie_instrucoes.md`.
-7. Para agendar, crie um **Job** com os três notebooks em sequência.
+### Databricks
 
-## Rodar no PC (Windows, Linux ou macOS)
+O repositório é usado como Git folder. Os notebooks rodam em sequência e são parametrizados por
+widgets (`catalogo`, `schema`, `anos`, `baixar`):
 
-Requisitos: Python 3.10 a 3.13 e Java 17 ou mais novo.
+| Notebook | Saída |
+|---|---|
+| `notebooks/01_bronze` | schema `workspace.energia`, volume `raw`, download do ONS e tabelas `bronze_*` |
+| `notebooks/02_silver` | tabelas `silver_*`, publicadas só se as checagens de qualidade passarem |
+| `notebooks/03_gold` | tabelas `gold_*`, com descrição em cada tabela |
 
-```powershell
+Em ambientes sem acesso à internet, os arquivos podem ser carregados no volume `raw` com
+`scripts/baixar_dados.py` e o notebook executado com `baixar = nao`. Para execução recorrente, os três
+notebooks podem ser encadeados num Job.
+
+O painel é importado a partir de `dashboards/matriz_eletrica.lvdash.json`, e o Genie Space usa as
+quatro tabelas `gold_*` com as instruções de `docs/genie_instrucoes.md`.
+
+### Local
+
+Requisitos: Python 3.10 a 3.13 e Java 17 ou superior.
+
+```bash
 uv venv --python 3.12
 uv pip install pyspark pyarrow "pandas<3" matplotlib pytest
-.venv\Scripts\python scripts\baixar_dados.py
-.venv\Scripts\python scripts\rodar_local.py
-.venv\Scripts\python scripts\grafico_matriz.py
-.venv\Scripts\python -m pytest
+python scripts/baixar_dados.py     # download dos arquivos do ONS
+python scripts/rodar_local.py      # bronze, silver, qualidade e gold
+python scripts/grafico_matriz.py   # gráfico da matriz elétrica
+python -m pytest
 ```
 
-Se o Java não estiver instalado, extraia um JDK 17 (por exemplo, o Temurin em formato zip) em
-`.tools/jdk-17...`: o projeto encontra sozinho. No Windows, as leituras e gravações locais usam
-pyarrow, porque o Spark precisa do `winutils.exe` do Hadoop para mexer em arquivos, e esse
-binário não tem distribuição oficial. As transformações continuam em Spark.
+No Windows, a leitura e a gravação de arquivos locais usam pyarrow, já que o Spark depende do
+`winutils.exe` do Hadoop, que não tem distribuição oficial. As transformações continuam em Spark.
 
 ## Testes
 
@@ -135,7 +138,7 @@ horário da sessão diferente.
 [Portal de dados abertos do ONS](https://dados.ons.org.br/). Antes de redistribuir os dados, confira
 a licença indicada em cada conjunto no portal.
 
-## Próximos passos
+## Roadmap
 
 - Carga incremental (só os arquivos novos) e histórico desde 2000.
 - Job agendado para atualizar as tabelas e o painel toda semana.
